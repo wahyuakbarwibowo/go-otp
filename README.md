@@ -6,7 +6,7 @@ driver, no cgo), single-file backend and a plain HTML/JS frontend.
 ## Run
 
 ```sh
-go run .
+make run
 ```
 
 Opens on http://localhost:8080. The database file `otp.db` is created on first
@@ -21,6 +21,7 @@ run.
 | `otp.go`        | Issuing, redeeming, sessions, randomness           |
 | `handlers.go`   | HTTP layer and validation                          |
 | `index.html`    | Frontend, embedded into the binary                 |
+| `Makefile`      | `run`, `build`, `test`, `check`, `fmt`, `clean`, `reset` |
 
 ## Flow
 
@@ -41,7 +42,7 @@ account is reached however it is typed.
 ## Tests
 
 ```sh
-go test ./...
+make test    # or: make check, which also formats and vets
 ```
 
 Covers the happy path end to end, replayed and superseded codes, duplicate
