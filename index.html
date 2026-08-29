@@ -1,0 +1,95 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OTP Auth</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 22rem; margin: 4rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.3rem; }
+  form { display: grid; gap: .6rem; }
+  input, button { padding: .6rem; font: inherit; border-radius: .4rem; border: 1px solid #8886; }
+  button { cursor: pointer; }
+  nav { display: flex; gap: .5rem; margin-bottom: 1rem; }
+  nav button[aria-pressed="true"] { font-weight: 600; }
+  #msg { margin-top: 1rem; white-space: pre-wrap; }
+  .err { color: #c0392b; }
+</style>
+
+<h1>OTP Auth</h1>
+<nav>
+  <button id="tab-login" aria-pressed="true">Login</button>
+  <button id="tab-register" aria-pressed="false">Register</button>
+</nav>
+
+<form id="auth">
+  <input name="email" type="email" placeholder="email" required autocomplete="email">
+  <input name="password" type="password" placeholder="password (min 8)" required minlength="8">
+  <button>Send OTP</button>
+</form>
+
+<form id="otp" hidden>
+  <input name="code" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="6-digit code" required>
+  <button>Verify</button>
+  <button type="button" id="resend">Resend code</button>
+</form>
+
+<p id="msg"></p>
+
+<script>
+const $ = s => document.querySelector(s);
+let mode = 'login', email = '', purpose = 'login';
+
+const say = (text, err) => { $('#msg').textContent = text; $('#msg').className = err ? 'err' : ''; };
+
+async function api(path, body) {
+  const r = await fetch('/api' + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || 'request failed');
+  return data;
+}
+
+for (const m of ['login', 'register']) {
+  $('#tab-' + m).onclick = () => {
+    mode = m;
+    $('#tab-login').ariaPressed = m === 'login';
+    $('#tab-register').ariaPressed = m === 'register';
+    $('#auth').hidden = false;
+    $('#otp').hidden = true;
+    say('');
+  };
+}
+
+$('#auth').onsubmit = async e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  email = f.get('email');
+  try {
+    const d = await api('/' + mode, { email, password: f.get('password') });
+    purpose = d.purpose || (mode === 'register' ? 'register' : 'login');
+    $('#auth').hidden = true;
+    $('#otp').hidden = false;
+    $('#otp').code.focus();
+    say('Code sent to ' + email + ' (dev: ' + d.otp + ')');
+  } catch (err) { say(err.message, true); }
+};
+
+$('#resend').onclick = async () => {
+  try {
+    const d = await api('/resend', { email, purpose });
+    say('New code sent (dev: ' + d.otp + ')');
+  } catch (err) { say(err.message, true); }
+};
+
+$('#otp').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const d = await api('/verify', { email, code: new FormData(e.target).get('code'), purpose });
+    localStorage.setItem('token', d.token);
+    const r = await fetch('/api/me', { headers: { Authorization: 'Bearer ' + d.token } });
+    const me = await r.json();
+    document.body.innerHTML = '<h1>Signed in</h1><p>' + me.email + '</p>';
+  } catch (err) { say(err.message, true); }
+};
+</script>
