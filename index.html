@@ -1,95 +1,226 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OTP Auth</title>
+<title>Acme ID — Sign in</title>
 <style>
-  :root { color-scheme: light dark; }
-  body { font: 15px/1.5 system-ui, sans-serif; max-width: 22rem; margin: 4rem auto; padding: 0 1rem; }
-  h1 { font-size: 1.3rem; }
-  form { display: grid; gap: .6rem; }
-  input, button { padding: .6rem; font: inherit; border-radius: .4rem; border: 1px solid #8886; }
-  button { cursor: pointer; }
-  nav { display: flex; gap: .5rem; margin-bottom: 1rem; }
-  nav button[aria-pressed="true"] { font-weight: 600; }
-  #msg { margin-top: 1rem; white-space: pre-wrap; }
-  .err { color: #c0392b; }
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f6f9;
+    --panel: #ffffff;
+    --ink: #10151f;
+    --muted: #5b6678;
+    --line: #dfe4ec;
+    --brand: #2f5fe0;
+    --brand-ink: #ffffff;
+    --danger: #b3261e;
+    --ok: #12694a;
+    --radius: 10px;
+    --shadow: 0 1px 2px rgb(16 21 31 / .06), 0 12px 32px -12px rgb(16 21 31 / .18);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1017; --panel: #151a23; --ink: #e8ecf3; --muted: #96a1b4;
+      --line: #262d3a; --brand: #6b93ff; --brand-ink: #0d1017;
+      --danger: #f2837c; --ok: #63c79c;
+      --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 12px 32px -12px rgb(0 0 0 / .7);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 2rem 1rem;
+    background: var(--bg); color: var(--ink);
+    font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { width: 100%; max-width: 25rem; }
+  .brand { display: flex; align-items: center; gap: .6rem; margin-bottom: 1.25rem; }
+  .brand .mark {
+    width: 2rem; height: 2rem; border-radius: 8px; background: var(--brand); color: var(--brand-ink);
+    display: grid; place-items: center; font-weight: 700; font-size: .95rem; letter-spacing: -.02em;
+  }
+  .brand strong { font-size: 1rem; letter-spacing: -.01em; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.5rem; }
+  h1 { margin: 0 0 .25rem; font-size: 1.15rem; letter-spacing: -.015em; }
+  .sub { margin: 0 0 1.25rem; color: var(--muted); font-size: .875rem; }
+  .sub b { color: var(--ink); font-weight: 600; }
+
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem; margin-bottom: 1.25rem;
+          background: color-mix(in srgb, var(--ink) 5%, transparent); border-radius: 8px; }
+  .tabs button {
+    border: 0; background: none; color: var(--muted); font: inherit; font-size: .875rem; font-weight: 500;
+    padding: .45rem; border-radius: 6px; cursor: pointer;
+  }
+  .tabs button[aria-selected="true"] { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgb(16 21 31 / .08); }
+
+  form { display: grid; gap: .85rem; }
+  label { display: grid; gap: .35rem; font-size: .8125rem; font-weight: 500; color: var(--muted); }
+  input {
+    font: inherit; padding: .6rem .7rem; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); width: 100%;
+  }
+  input:focus-visible, button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  input[name="code"] { font-size: 1.4rem; letter-spacing: .5em; text-align: center; font-variant-numeric: tabular-nums; padding-left: .5em; }
+
+  .btn {
+    font: inherit; font-weight: 600; font-size: .9rem; padding: .65rem; border-radius: 8px; cursor: pointer;
+    border: 1px solid transparent; background: var(--brand); color: var(--brand-ink);
+  }
+  .btn:disabled { opacity: .6; cursor: progress; }
+  .btn.ghost { background: none; color: var(--muted); border-color: var(--line); font-weight: 500; }
+  .btn.link { background: none; border: 0; color: var(--brand); font-size: .8125rem; padding: 0; justify-self: center; }
+
+  .hint { font-size: .75rem; color: var(--muted); margin: 0; }
+  #msg { margin: 1rem 0 0; font-size: .8125rem; min-height: 1.2em; }
+  #msg.err { color: var(--danger); }
+  #msg.ok { color: var(--ok); }
+  .dev { display: block; margin-top: .35rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+  footer { margin-top: 1rem; text-align: center; font-size: .75rem; color: var(--muted); }
 </style>
 
-<h1>OTP Auth</h1>
-<nav>
-  <button id="tab-login" aria-pressed="true">Login</button>
-  <button id="tab-register" aria-pressed="false">Register</button>
-</nav>
+<main>
+  <div class="brand"><span class="mark" aria-hidden="true">A</span><strong>Acme ID</strong></div>
 
-<form id="auth">
-  <input name="email" type="email" placeholder="email" required autocomplete="email">
-  <input name="password" type="password" placeholder="password (min 8)" required minlength="8">
-  <button>Send OTP</button>
-</form>
+  <div class="card">
+    <section id="step-auth">
+      <h1>Sign in to your account</h1>
+      <p class="sub">We send a one-time code to confirm it is you.</p>
 
-<form id="otp" hidden>
-  <input name="code" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="6-digit code" required>
-  <button>Verify</button>
-  <button type="button" id="resend">Resend code</button>
-</form>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-login" aria-selected="true">Sign in</button>
+        <button role="tab" id="tab-register" aria-selected="false">Create account</button>
+      </div>
 
-<p id="msg"></p>
+      <form id="auth" novalidate>
+        <label>Work email
+          <input name="email" type="email" autocomplete="email" placeholder="you@company.com" required>
+        </label>
+        <label>Password
+          <input name="password" type="password" autocomplete="current-password" placeholder="At least 8 characters" minlength="8" required>
+        </label>
+        <button class="btn" type="submit">Continue</button>
+      </form>
+    </section>
+
+    <section id="step-otp" hidden>
+      <h1>Enter your code</h1>
+      <p class="sub">We sent a 6-digit code to <b id="dest"></b>. It expires in 5 minutes.</p>
+      <form id="otp" novalidate>
+        <label>Verification code
+          <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="\d{6}" maxlength="6" placeholder="000000" required aria-describedby="otp-hint">
+        </label>
+        <p class="hint" id="otp-hint">Each code can be used once.</p>
+        <button class="btn" type="submit">Verify and continue</button>
+        <button class="btn ghost" type="button" id="resend">Send a new code</button>
+        <button class="btn link" type="button" id="back">Use a different email</button>
+      </form>
+    </section>
+
+    <p id="msg" role="status" aria-live="polite"></p>
+  </div>
+
+  <footer>Protected by one-time passcode verification.</footer>
+</main>
 
 <script>
-const $ = s => document.querySelector(s);
-let mode = 'login', email = '', purpose = 'login';
+const $ = sel => document.querySelector(sel);
+const state = { mode: 'login', email: '', purpose: 'login' };
 
-const say = (text, err) => { $('#msg').textContent = text; $('#msg').className = err ? 'err' : ''; };
+function say(text, kind = '') {
+  const el = $('#msg');
+  el.className = kind;
+  el.textContent = text;
+}
+
+// ponytail: the server hands the code back in the response because there is no
+// mailer yet — surfaced here so the flow is usable, drop it once mail is wired.
+function sayCodeSent(prefix, data) {
+  say(prefix, 'ok');
+  if (data.otp) {
+    const dev = document.createElement('span');
+    dev.className = 'dev';
+    dev.textContent = 'Development code: ' + data.otp;
+    $('#msg').append(dev);
+  }
+}
 
 async function api(path, body) {
-  const r = await fetch('/api' + path, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  const res = await fetch('/api' + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
   });
-  const data = await r.json();
-  if (!r.ok) throw new Error(data.error || 'request failed');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
   return data;
 }
 
-for (const m of ['login', 'register']) {
-  $('#tab-' + m).onclick = () => {
-    mode = m;
-    $('#tab-login').ariaPressed = m === 'login';
-    $('#tab-register').ariaPressed = m === 'register';
-    $('#auth').hidden = false;
-    $('#otp').hidden = true;
-    say('');
-  };
+// keeps the button honest about in-flight requests, and stops double submits
+async function busy(button, label, run) {
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = label;
+  try { await run(); }
+  catch (err) { say(err.message, 'err'); }
+  finally { button.disabled = false; button.textContent = original; }
 }
 
-$('#auth').onsubmit = async e => {
+function showStep(name) {
+  $('#step-auth').hidden = name !== 'auth';
+  $('#step-otp').hidden = name !== 'otp';
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  $('#tab-login').ariaSelected = mode === 'login';
+  $('#tab-register').ariaSelected = mode === 'register';
+  $('#auth').password.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  $('#step-auth').querySelector('h1').textContent =
+    mode === 'login' ? 'Sign in to your account' : 'Create your account';
+  say('');
+}
+
+$('#tab-login').onclick = () => setMode('login');
+$('#tab-register').onclick = () => setMode('register');
+
+$('#back').onclick = () => { showStep('auth'); say(''); };
+
+$('#auth').onsubmit = e => {
   e.preventDefault();
-  const f = new FormData(e.target);
-  email = f.get('email');
-  try {
-    const d = await api('/' + mode, { email, password: f.get('password') });
-    purpose = d.purpose || (mode === 'register' ? 'register' : 'login');
-    $('#auth').hidden = true;
-    $('#otp').hidden = false;
+  const form = new FormData(e.target);
+  return busy(e.target.querySelector('button'), 'Sending code…', async () => {
+    const data = await api('/' + state.mode, { email: form.get('email'), password: form.get('password') });
+    state.email = form.get('email').trim();
+    state.purpose = data.purpose || state.mode;
+    $('#dest').textContent = state.email;
+    $('#otp').reset();
+    showStep('otp');
     $('#otp').code.focus();
-    say('Code sent to ' + email + ' (dev: ' + d.otp + ')');
-  } catch (err) { say(err.message, true); }
+    sayCodeSent('Code sent.', data);
+  });
 };
 
-$('#resend').onclick = async () => {
-  try {
-    const d = await api('/resend', { email, purpose });
-    say('New code sent (dev: ' + d.otp + ')');
-  } catch (err) { say(err.message, true); }
-};
+$('#resend').onclick = e =>
+  busy(e.target, 'Sending…', async () => {
+    const data = await api('/resend', { email: state.email, purpose: state.purpose });
+    sayCodeSent('New code sent. The previous one no longer works.', data);
+  });
 
-$('#otp').onsubmit = async e => {
+$('#otp').onsubmit = e => {
   e.preventDefault();
-  try {
-    const d = await api('/verify', { email, code: new FormData(e.target).get('code'), purpose });
-    localStorage.setItem('token', d.token);
-    const r = await fetch('/api/me', { headers: { Authorization: 'Bearer ' + d.token } });
-    const me = await r.json();
-    document.body.innerHTML = '<h1>Signed in</h1><p>' + me.email + '</p>';
-  } catch (err) { say(err.message, true); }
+  const code = new FormData(e.target).get('code').trim();
+  return busy(e.target.querySelector('button'), 'Verifying…', async () => {
+    const { token } = await api('/verify', { email: state.email, code, purpose: state.purpose });
+    sessionStorage.setItem('token', token);
+    const res = await fetch('/api/me', { headers: { Authorization: 'Bearer ' + token } });
+    const me = await res.json();
+    signedIn(me.email);
+  });
 };
+
+function signedIn(email) {
+  $('.card').innerHTML =
+    '<h1>You are signed in</h1><p class="sub">Session active for <b></b>.</p>';
+  $('.card b').textContent = email;
+}
 </script>
