@@ -12,6 +12,16 @@ go run .
 Opens on http://localhost:8080. The database file `otp.db` is created on first
 run.
 
+## Layout
+
+| File            | Holds                                              |
+| --------------- | -------------------------------------------------- |
+| `main.go`       | Wiring: open the database, serve on `:8080`        |
+| `db.go`         | Schema and user lookup                             |
+| `otp.go`        | Issuing, redeeming, sessions, randomness           |
+| `handlers.go`   | HTTP layer and validation                          |
+| `index.html`    | Frontend, embedded into the binary                 |
+
 ## Flow
 
 1. **Register** — email + password (min 8 chars). Creates the user and issues a
@@ -24,6 +34,19 @@ run.
 
 OTPs are 6 digits from `crypto/rand`, valid for 5 minutes, single-use, and there
 is at most one live code per user and purpose — a new request replaces the old.
+
+Emails are trimmed and lower-cased before validation and storage, so the same
+account is reached however it is typed.
+
+## Tests
+
+```sh
+go test ./...
+```
+
+Covers the happy path end to end, replayed and superseded codes, duplicate
+signup, bad credentials, and that an unknown email cannot be distinguished from
+a known one.
 
 ## API
 
